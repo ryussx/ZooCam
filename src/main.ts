@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
-import { ANIMALS, type Head } from "./heads";
+import { ANIMALS, type Animal, type Head } from "./heads";
+import { MAX_MASKS, loadMasks, photoAnimal, saveMasks, type PhotoAnimal } from "./photo";
+import { editPhoto } from "./editor";
 import { FaceTracks, blendshapeMap, createLandmarker, poseFromLandmarks } from "./tracker";
 import { pickVideoMime, saveMedia, shareFile } from "./capture";
 
@@ -30,15 +32,20 @@ let facing: "user" | "environment" = "user";
 let mirrored = true;
 let stream: MediaStream | null = null;
 let landmarker: FaceLandmarker | null = null;
-let animal = Math.max(0, ANIMALS.findIndex((a) => a.id === localStorage.getItem("zoocam.animal")));
+const photos: PhotoAnimal[] = loadMasks().map(photoAnimal);
+const allAnimals = (): Animal[] => [...ANIMALS, ...photos];
+let animalId = localStorage.getItem("zoocam.animal") || ANIMALS[0].id;
+if (!allAnimals().some((a) => a.id === animalId)) animalId = ANIMALS[0].id;
+const currentAnimal = () => allAnimals().find((a) => a.id === animalId) ?? ANIMALS[0];
 let mode: "photo" | "video" = "photo";
 let lastVideoTime = -1;
 let wantPhoto = false;
 let lastSaved: string | undefined;
 let hinted = false;
+let testJaw: number | null = null; // test mode only: force the mouth open
 
 const tracks = new FaceTracks();
-const heads = new Map<number, { head: Head; animal: number; fresh: boolean }>();
+const heads = new Map<number, { head: Head; animal: string; fresh: boolean }>();
 
 const out = document.createElement("canvas");
 const outCtx = out.getContext("2d")!;
@@ -58,20 +65,75 @@ function status(msg: string | null, error = false) {
   if (msg !== null) statusText.textContent = msg;
 }
 
-ANIMALS.forEach((a, i) => {
-  const b = document.createElement("button");
-  b.textContent = a.emoji;
-  b.setAttribute("role", "option");
-  b.setAttribute("aria-label", a.name);
-  b.onclick = () => { animal = i; localStorage.setItem("zoocam.animal", a.id); paintStrip(); };
-  strip.append(b);
-});
-function paintStrip() {
-  [...strip.children].forEach((c, i) => {
-    c.classList.toggle("on", i === animal);
-    c.setAttribute("aria-selected", String(i === animal));
-  });
+// ---------- mask picker: built-in animals, the user's photo masks, then "+" ----------
+function choose(id: string) {
+  animalId = id;
+  localStorage.setItem("zoocam.animal", id);
+  paintStrip();
 }
+function paintStrip() {
+  strip.replaceChildren();
+  for (const a of allAnimals()) {
+    const b = document.createElement("button");
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-label", a.name);
+    b.setAttribute("aria-selected", String(a.id === animalId));
+    b.classList.toggle("on", a.id === animalId);
+    if (a.thumb) { b.classList.add("photo"); b.style.backgroundImage = `url(${a.thumb})`; holdToRemove(b, a.id); }
+    else b.textContent = a.emoji;
+    b.onclick = () => { if (!b.dataset.held) choose(a.id); delete b.dataset.held; };
+    strip.append(b);
+  }
+  const add = document.createElement("button");
+  add.className = "add";
+  add.textContent = "+";
+  add.setAttribute("aria-label", "Make a mask from a photo");
+  add.onclick = () => {
+    if (photos.length >= MAX_MASKS) { toast(`You can keep ${MAX_MASKS} photo masks. Hold one to remove it.`, 3000); return; }
+    picker.value = "";
+    picker.click();
+  };
+  strip.append(add);
+  strip.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" });
+}
+/** Long-press a photo mask to offer removing it. */
+function holdToRemove(b: HTMLButtonElement, id: string) {
+  let timer = 0;
+  const cancel = () => clearTimeout(timer);
+  b.addEventListener("pointerdown", () => { timer = window.setTimeout(() => { b.dataset.held = "1"; askRemove(id); }, 550); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, cancel);
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+const sheet = $("sheet"), picker = $<HTMLInputElement>("pick");
+let removing: string | null = null;
+function askRemove(id: string) { removing = id; sheet.hidden = false; }
+$("sheetNo").onclick = () => { sheet.hidden = true; removing = null; };
+$("sheetYes").onclick = () => {
+  sheet.hidden = true;
+  const i = photos.findIndex((p) => p.id === removing);
+  removing = null;
+  if (i < 0) return;
+  const [gone] = photos.splice(i, 1);
+  if (animalId === gone.id) animalId = ANIMALS[0].id;
+  for (const [id, h] of [...heads]) if (h.animal === gone.id) dropHead(id);
+  gone.release();
+  saveMasks(photos.map((p) => p.mask));
+  choose(animalId);
+};
+picker.onchange = async () => {
+  const file = picker.files?.[0];
+  if (!file) return;
+  try {
+    const mask = await editPhoto(file);
+    if (!mask) return;
+    const a = photoAnimal(mask);
+    photos.push(a);
+    if (!saveMasks(photos.map((p) => p.mask))) toast("Storage is full, so this mask won't be kept after you close the app", 4000);
+    choose(a.id);
+  } catch {
+    toast("Couldn't open that picture");
+  }
+};
 paintStrip();
 
 // ---------- layout: the stage is the camera frame, scaled to cover the screen ----------
@@ -119,7 +181,7 @@ async function startTestImage(src: string) {
   draw();
   setInterval(draw, 66);
   mirrored = false;
-  (window as unknown as Record<string, unknown>).__zoo = { tracks, heads, scene, get landmarker() { return landmarker; } };
+  (window as unknown as Record<string, unknown>).__zoo = { tracks, heads, scene, get landmarker() { return landmarker; }, set jaw(v: number | null) { testJaw = v; } };
   video.srcObject = c.captureStream(15);
   await video.play();
 }
@@ -151,9 +213,9 @@ function dropHead(id: number) {
 function syncHeads(now: number) {
   for (const t of tracks.tracks) {
     let h = heads.get(t.id);
-    if (h && h.animal !== animal) { dropHead(t.id); h = undefined; }
+    if (h && h.animal !== animalId) { dropHead(t.id); h = undefined; }
     if (!h) {
-      h = { head: ANIMALS[animal].build(), animal, fresh: true };
+      h = { head: currentAnimal().build(), animal: animalId, fresh: true };
       heads.set(t.id, h);
       scene.add(h.head.group);
     }
@@ -167,7 +229,8 @@ function syncHeads(now: number) {
       g.quaternion.slerp(p.quat, 0.5);
       g.scale.setScalar(g.scale.x + (p.radius - g.scale.x) * 0.4);
     }
-    h.head.setExpr(p.expr);
+    h.head.setExpr(testJaw === null ? p.expr : { ...p.expr, jaw: testJaw });
+    h.head.setMirror?.(mirrored);
   }
 }
 /** Draw camera + masks into the capture canvas, cropped and mirrored like the screen. */

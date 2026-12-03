@@ -4,13 +4,13 @@
 import * as THREE from "three";
 
 export interface Expr { jaw: number; blinkL: number; blinkR: number; smile: number; brow: number }
-export interface Head { group: THREE.Group; setExpr(e: Expr): void; dispose(): void }
-export interface Animal { id: string; name: string; emoji: string; build(): Head }
+export interface Head { group: THREE.Group; setExpr(e: Expr): void; dispose(): void; setMirror?(on: boolean): void }
+export interface Animal { id: string; name: string; emoji: string; thumb?: string; build(): Head }
 
 const SPHERE = new THREE.SphereGeometry(1, 40, 28);
 const CONE = new THREE.ConeGeometry(1, 1, 28);
 const CAPSULE = new THREE.CapsuleGeometry(1, 3, 8, 20);
-const SHARED = new Set<THREE.BufferGeometry>([SPHERE, CONE, CAPSULE]);
+export const SHARED = new Set<THREE.BufferGeometry>([SPHERE, CONE, CAPSULE]);
 
 const mat = (color: number, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
 

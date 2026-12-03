@@ -7,6 +7,7 @@ A camera app that swaps faces for 3D cartoon animal heads in real time — pengu
 ## Using it
 
 - Pick an animal from the row at the bottom.
+- **Your own photos:** tap **+** at the end of the row and choose a picture (a pet, a friend, a drawing). Fit the face in the circle, then place the mouth marker on its mouth. The mask is kept for next time and opens its mouth when you open yours. Hold a photo mask to remove it.
 - Up to four faces are tracked at once. **Tap a face** to switch its mask off or on, so one person can stay themselves while another becomes a penguin.
 - **Photo / Video** switches the shutter. Videos record with sound, up to 60 seconds.
 - Photos are saved to `Pictures/ZooCam` and videos to `Movies/ZooCam`. The share button sends the last capture to another app.
@@ -21,6 +22,7 @@ Everything runs on the phone. No image or video leaves the device.
 | Face tracking | [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker): 478 points per face plus expression values (jaw open, blink, smile) |
 | Head pose | `src/tracker.ts` — position, size and rotation from four landmarks (cheeks, forehead, chin) |
 | Animal heads | `src/heads.ts` — built from spheres, cones and capsules in Three.js, so there are no model files |
+| Photo masks | `src/photo.ts`, `src/editor.ts` — the photo is wrapped on a dome; the part below the mouth line is a second copy that is pulled down to reveal a mouth interior |
 | Capture | `src/capture.ts` — the camera frame and the 3D layer are drawn into one canvas, then saved |
 | App shell | Capacitor 6 (Android) |
 

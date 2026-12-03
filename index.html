@@ -36,6 +36,16 @@
     </div>
   </footer>
 
+  <div id="sheet" hidden><span>Remove this photo mask?</span><button id="sheetYes">Remove</button><button id="sheetNo">Keep</button></div>
+  <input type="file" id="pick" accept="image/*" hidden />
+
+  <section id="editor" hidden aria-label="Photo mask editor">
+    <div class="ed-top"><button id="edCancel">Cancel</button><h2 id="edTitle"></h2><button id="edNext" class="primary">Next</button></div>
+    <canvas id="edCanvas" width="512" height="512"></canvas>
+    <p id="edHelp"></p>
+    <label id="edWidthRow">Mouth width <input type="range" id="edWidth" min="5" max="30" value="14" /></label>
+  </section>
+
   <div id="status"><div class="box"><div class="spinner"></div><p id="statusText">Starting camera…</p><button id="retry" hidden>Try again</button></div></div>
   <script type="module" src="./src/main.ts"></script>
 </body>

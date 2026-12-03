@@ -33,7 +33,9 @@ body.recording #rec { display: flex; }
 #strip::-webkit-scrollbar { display: none; }
 #strip button { flex: none; width: 58px; height: 58px; border-radius: 50%; background: #fff2; font-size: 30px; line-height: 1;
   border: 3px solid transparent; transition: transform .15s, border-color .15s; }
-#strip button.on { border-color: #4da3ff; background: #fff4; transform: scale(1.08); }
+#strip button.add { border: 2px dashed #fff8; background: none; font-size: 30px; font-weight: 300; }
+#strip button.on { border-color: #4da3ff; background-color: #fff4; transform: scale(1.08); }
+#strip button.photo { background-size: cover; background-position: center; }
 body.recording #modes { visibility: hidden; }
 
 #controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 22px; }
@@ -54,3 +56,20 @@ body.recording #shutter span { width: 28px; height: 28px; border-radius: 7px; }
 .spinner { width: 34px; height: 34px; margin: 0 auto; border-radius: 50%; border: 3px solid #fff3; border-top-color: #fff; animation: spin .9s linear infinite; }
 #status.error .spinner { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+#sheet { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 190px); display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: 16px; background: #1c1c1ef2; box-shadow: 0 6px 24px #0008; }
+#sheet span { flex: 1; }
+#sheet button { padding: 9px 14px; border-radius: 99px; background: #fff2; font-weight: 600; }
+#sheetYes { background: #ff3b30 !important; }
+
+#editor { position: fixed; inset: 0; background: #0b0b0d; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 20px); }
+.ed-top { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.ed-top h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.ed-top button { justify-self: start; padding: 10px 16px; border-radius: 99px; background: #fff2; }
+.ed-top button.primary { justify-self: end; background: #4da3ff; color: #00172e; font-weight: 700; }
+#edCanvas { width: min(100%, 58vh); aspect-ratio: 1; border-radius: 14px; touch-action: none; margin-top: auto; }
+#edHelp { margin: 0; max-width: 340px; text-align: center; opacity: .8; min-height: 3.9em; }
+#edWidthRow { width: min(100%, 340px); display: flex; align-items: center; gap: 12px; margin-bottom: auto; }
+#edWidthRow input { flex: 1; accent-color: #4da3ff; height: 32px; }
